@@ -1,0 +1,149 @@
+@import "tailwindcss";
+
+/* ==========================================================================
+   INVEST CARTAS — identidade
+   Preto carvão e dourado metálico, tirados do logotipo. O preto domina; o
+   dourado entra em títulos, fios e botões.
+   ========================================================================== */
+
+@theme {
+  /* Fundo: carvão quase preto, como o fundo do logotipo. */
+  --color-fundo: #0a0a0b;
+  --color-fundo-2: #121214;
+  --color-fundo-3: #1c1c20;
+  --color-borda: #2a2a2f;
+
+  /* Texto: marfim, nunca branco puro. */
+  --color-texto: #f4efe4;
+  --color-texto-suave: #a8a193;
+
+  /* Ouro: o acento da marca. */
+  --color-ouro: #d4a94a;
+  --color-ouro-claro: #f3d98a;
+  --color-ouro-escuro: #9a7424;
+  --color-ouro-vela: #1d180c;
+
+  /* Estado. */
+  --color-aviso: #e3ac5e;
+  --color-aviso-vela: #2a2010;
+  --color-sucesso: #74c492;
+  --color-sucesso-vela: #11241a;
+  --color-erro: #ec7f70;
+
+  --font-titulo: var(--fonte-titulo), "Playfair Display", ui-serif, Georgia, serif;
+  --font-ui: var(--fonte-ui), "Montserrat", ui-sans-serif, system-ui, sans-serif;
+  --font-body: var(--fonte-ui), "Montserrat", ui-sans-serif, system-ui, sans-serif;
+
+  --radius-suave: 3px;
+  --radius-media: 8px;
+}
+
+* {
+  border-color: var(--color-borda);
+}
+
+html {
+  scroll-behavior: smooth;
+  color-scheme: dark;
+}
+
+body {
+  background: var(--color-fundo);
+  color: var(--color-texto);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+  font-variant-numeric: lining-nums;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-titulo);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+}
+
+::selection {
+  background: var(--color-ouro);
+  color: var(--color-fundo);
+}
+
+select option {
+  background: var(--color-fundo-2);
+  color: var(--color-texto);
+}
+
+@layer components {
+  .container-site {
+    width: 100%;
+    max-width: 76rem;
+    margin-inline: auto;
+    padding-inline: 1.25rem;
+  }
+  @media (min-width: 768px) {
+    .container-site {
+      padding-inline: 2rem;
+    }
+  }
+
+  /* Rótulo pequeno em maiúsculas espaçadas, como o "SOLUÇÕES EM CRÉDITO" do logotipo. */
+  .eyebrow {
+    display: block;
+    font-family: var(--font-ui);
+    font-size: 0.6875rem;
+    font-weight: 500;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+  }
+
+  /* Dourado metálico em texto. */
+  .ouro-metal {
+    background: linear-gradient(175deg, #f7e3a1 0%, #d9ae4f 42%, #a67c26 70%, #e8c66f 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* Texto corrido: sempre justificado. */
+  .texto-corrido {
+    text-align: justify;
+    hyphens: auto;
+    line-height: 1.7;
+  }
+
+  /* Fio dourado que se apaga nas pontas. */
+  .fio-ouro {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--color-ouro) 20%, var(--color-ouro) 80%, transparent);
+    opacity: 0.45;
+  }
+
+  .cartao {
+    background: linear-gradient(180deg, var(--color-fundo-2), #0e0e10);
+    border: 1px solid var(--color-borda);
+    border-radius: var(--radius-media);
+    transition: border-color 0.3s, transform 0.3s;
+  }
+  .cartao:hover {
+    border-color: color-mix(in srgb, var(--color-ouro) 55%, transparent);
+  }
+
+  .campo {
+    height: 2.75rem;
+    width: 100%;
+    border: 1px solid var(--color-borda);
+    border-radius: var(--radius-suave);
+    background: var(--color-fundo);
+    padding-inline: 0.75rem;
+    font-size: 0.875rem;
+    outline: none;
+  }
+  .campo:focus {
+    border-color: var(--color-ouro);
+  }
+  textarea.campo {
+    height: auto;
+    padding-block: 0.625rem;
+  }
+}

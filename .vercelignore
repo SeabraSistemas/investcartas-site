@@ -1,0 +1,7 @@
+.env*
+.local
+/public/local
+brand
+node_modules
+.next
+*.tsbuildinfo
