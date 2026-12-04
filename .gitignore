@@ -44,3 +44,11 @@ next-env.d.ts
 # conteúdo editado em modo local (sem Supabase)
 /.local/
 /public/local/
+
+# OpenNext
+.open-next
+
+# wrangler files
+.wrangler
+.dev.vars*
+!.dev.vars.example

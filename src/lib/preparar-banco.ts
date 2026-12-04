@@ -1,8 +1,7 @@
 import "server-only";
 
-import { readdir, readFile } from "node:fs/promises";
-import path from "node:path";
 import postgres from "postgres";
+import { MIGRACOES } from "@/lib/migracoes.gerado";
 
 /**
  * Cria as tabelas do site no banco do cliente, sem ninguém abrir o Supabase.
@@ -12,8 +11,6 @@ import postgres from "postgres";
  * roda uma vez só, em ordem, e fica anotado em `_migracoes`. Rodar de novo
  * não faz nada: é seguro chamar a cada conferência.
  */
-
-const PASTA = path.join(process.cwd(), "supabase", "migrations");
 
 export function ligacaoDireta(): string | undefined {
   return process.env.POSTGRES_URL_NON_POOLING ?? process.env.POSTGRES_URL;
@@ -39,11 +36,9 @@ export async function prepararBanco(): Promise<string[]> {
     await sql`alter table public._migracoes enable row level security`;
     const feitas = new Set((await sql<{ nome: string }[]>`select nome from public._migracoes`).map((linha) => linha.nome));
 
-    const arquivos = (await readdir(PASTA)).filter((nome) => nome.endsWith(".sql")).sort();
     const aplicadas: string[] = [];
-    for (const nome of arquivos) {
+    for (const { nome, corpo } of MIGRACOES) {
       if (feitas.has(nome)) continue;
-      const corpo = await readFile(path.join(PASTA, nome), "utf8");
       await sql.begin(async (transacao) => {
         await transacao.unsafe(corpo);
         await transacao`insert into public._migracoes (nome) values (${nome})`;

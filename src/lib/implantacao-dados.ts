@@ -1,6 +1,5 @@
 import "server-only";
 
-import { resolveNs } from "node:dns/promises";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { configuracao } from "@/lib/configuracao";
@@ -266,12 +265,24 @@ async function conferirPublicacao(bruto: string, informado: Informado): Promise<
   return { valor: site, detalhe: "Site no ar e banco pronto" };
 }
 
+/** Servidores DNS do domínio, por DNS sobre HTTPS (funciona na Vercel e na Cloudflare). */
+async function servidoresDns(dominio: string): Promise<string[]> {
+  const resposta = await pedir(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(dominio)}&type=NS`, {
+    headers: { accept: "application/dns-json" },
+  });
+  const corpo = (await resposta.json()) as { Answer?: { type: number; data: string }[] };
+  return (corpo.Answer ?? [])
+    .filter((registro) => registro.type === 2)
+    .map((registro) => registro.data.toLowerCase().replace(/\.$/, ""));
+}
+
 async function conferirApontamento(dominio: string): Promise<Conferido> {
   if (!dominio) throw new NaoConferiu("Falta o domínio do passo 2.");
 
   let servidores: string[];
   try {
-    servidores = (await resolveNs(dominio)).map((servidor) => servidor.toLowerCase().replace(/\.$/, ""));
+    servidores = await servidoresDns(dominio);
+    if (!servidores.length) throw new Error("sem NS");
   } catch {
     throw new NaoConferiu("O domínio ainda não responde. A troca pode levar até duas horas; confira de novo mais tarde.");
   }
