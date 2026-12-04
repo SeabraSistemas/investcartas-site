@@ -2,12 +2,12 @@
  * Primeiros passos: tudo o que a Invest Cartas faz, no nome dela, para o site
  * ir ao ar (/restrito/implantacao).
  *
- * A regra que desenha tudo: **ninguém além do cliente entra nas contas dele**.
- * Ele cria cada conta; o site é publicado por um botão que copia o código para
- * o GitHub dele e cria o banco pela própria Vercel; a Seabra entra só por
- * convite (GitHub, Google) e pelo login de admin do próprio site.
+ * A regra que desenha tudo: **ninguém além do cliente entra nas contas dele, e
+ * nada é pago**. Ele cria cada conta no plano grátis (GitHub, Supabase,
+ * Cloudflare); o site é publicado por um botão que copia o código para o
+ * GitHub dele; a Seabra entra só por convite, com o próprio login.
  *
- * Os passos até "Publicar" são feitos no endereço provisório; os seguintes,
+ * Os passos até "Site no ar" são feitos no endereço provisório; os seguintes,
  * no painel do site novo, que já tem banco. Cada passo tem uma conferência
  * (ver `src/lib/implantacao-dados.ts`) e o seguinte só abre depois dela.
  *
@@ -16,10 +16,11 @@
 
 export const IDS_PASSO = [
   "email",
-  "dominio",
   "github",
+  "banco",
   "publicar",
   "convite",
+  "dominio",
   "apontar",
   "resend",
   "analytics",
@@ -33,7 +34,7 @@ export function ehPasso(valor: string): valor is IdPasso {
 }
 
 /** Passos feitos no endereço provisório; os outros, no site novo. */
-export const PASSOS_PROVISORIO: readonly IdPasso[] = ["email", "dominio", "github", "publicar"];
+export const PASSOS_PROVISORIO: readonly IdPasso[] = ["email", "github", "banco", "publicar"];
 
 export type EstadoPasso = "pendente" | "feito" | "dispensado";
 
@@ -55,6 +56,8 @@ export interface Passo {
   campo?: { rotulo: string; exemplo: string; secreto?: boolean };
   /** Sem conferência automática possível: o botão é "Já fiz". */
   semConferencia?: boolean;
+  /** O próprio cliente pode pular. */
+  opcional?: boolean;
 }
 
 /** O que o navegador recebe de cada passo. O segredo em si nunca vai. */
@@ -75,41 +78,37 @@ export const PROGRESSO_VAZIO: Progresso = {
 };
 
 export interface Contexto {
-  /** E-mail da Seabra, convidado no Google Analytics e no Google Ads. */
+  /** E-mail da Seabra, convidado na Cloudflare, no Supabase e no Google. */
   seabraEmail: string;
   /** Usuário da Seabra no GitHub, convidado no repositório. */
   seabraGithub: string;
-  /** Repositório-modelo que o botão "Publicar" copia. */
+  /** Repositório-modelo que o botão "Publicar meu site" copia. */
   repositorioModelo: string;
   /** E-mail da empresa (passo 1). */
   empresa: string;
-  /** Domínio registrado (passo 2). */
-  dominio: string;
-  /** Usuário do GitHub da empresa (passo 3). */
+  /** Usuário do GitHub da empresa (passo 2). */
   github: string;
-  /** Endereço do site novo na Vercel (passo 4). */
+  /** Endereço do banco no Supabase (passo 3). */
+  banco: string;
+  /** Endereço do site na Cloudflare (passo 4). */
   site: string;
+  /** Domínio próprio (opcional). */
+  dominio: string;
 }
 
-export const DNS_VERCEL = ["ns1.vercel-dns.com", "ns2.vercel-dns.com"] as const;
+/** Os servidores de nomes que a Cloudflare dá a cada conta terminam assim. */
+export const SUFIXO_DNS_CLOUDFLARE = ".ns.cloudflare.com";
 
-/** Link do botão "Publicar meu site": copia o código e cria o Supabase pela Vercel. */
+/** Link do botão "Publicar meu site": copia o código para o GitHub do cliente e publica na Cloudflare dele. */
 export function linkPublicar(repositorio: string): string {
-  const parametros = new URLSearchParams({
-    "repository-url": repositorio,
-    "project-name": "investcartas",
-    "repository-name": "investcartas",
-    stores: JSON.stringify([
-      { type: "integration", integrationSlug: "supabase", productSlug: "supabase", protocol: "storage" },
-    ]),
-  });
-  return `https://vercel.com/new/clone?${parametros.toString()}`;
+  return `https://deploy.workers.cloudflare.com/?url=${encodeURIComponent(repositorio)}`;
 }
 
 export function montarPassos(contexto: Contexto): Passo[] {
   const conta = contexto.empresa || "o e-mail da empresa";
   const dominio = contexto.dominio || "o seu domínio";
   const github = contexto.github || "seu-usuario";
+  const banco = contexto.banco || "o endereço do passo 3";
 
   const passos: Passo[] = [
     {
@@ -119,7 +118,7 @@ export function montarPassos(contexto: Contexto): Passo[] {
       instrucoes: [
         {
           texto:
-            "Use o Gmail da empresa. Ele vai ser o dono de todas as contas do site; nenhuma senha sai da sua mão.",
+            "Use o Gmail da empresa. Ele vai ser o dono de todas as contas do site, e com ele você entra em todas sem criar senha nova.",
         },
         {
           texto:
@@ -131,13 +130,110 @@ export function montarPassos(contexto: Contexto): Passo[] {
       campo: { rotulo: "E-mail da empresa", exemplo: "invest.cartas@gmail.com" },
     },
     {
-      id: "dominio",
-      titulo: "Domínio",
-      resumo: "R$ 40 por ano · 10 minutos",
+      id: "github",
+      titulo: "Conta do código",
+      resumo: "Grátis · 5 minutos",
+      instrucoes: [
+        {
+          texto: `Abra o GitHub, clique em "Continue with Google" e escolha ${conta}.`,
+          link: { rotulo: "Abrir o GitHub", href: "https://github.com/signup" },
+        },
+        {
+          texto: 'Escolha um nome de usuário curto, como "investcartas", e termine o cadastro. É nessa conta que fica o código do site.',
+        },
+        { texto: "Cole abaixo o nome de usuário que você escolheu." },
+      ],
+      campo: { rotulo: "Usuário do GitHub", exemplo: "investcartas" },
+    },
+    {
+      id: "banco",
+      titulo: "Banco de dados",
+      resumo: "Grátis · 10 minutos",
+      instrucoes: [
+        {
+          texto: 'Abra o Supabase e clique em "Continue with GitHub". Autorize com a conta do passo 2.',
+          link: { rotulo: "Abrir o Supabase", href: "https://supabase.com/dashboard/sign-in" },
+        },
+        {
+          texto: 'Crie a organização: nome "Invest Cartas", tipo "Company" e plano "Free". Clique em "Create organization".',
+        },
+        {
+          texto:
+            'Crie o projeto: nome "investcartas" e região "South America (São Paulo)". Em "Database password", clique em "Generate a password" e depois em "Copy". Guarde essa senha: ela vai no passo 4.',
+        },
+        { texto: 'Clique em "Create new project" e espere uns dois minutos, até a tela do projeto abrir.' },
+        {
+          texto: 'Na tela do projeto, logo abaixo do nome, aparece um endereço terminado em .supabase.co. Clique em "Copy" ao lado dele e cole abaixo.',
+        },
+      ],
+      campo: { rotulo: "Project URL", exemplo: "https://abcdefghijklmnopqrst.supabase.co" },
+    },
+    {
+      id: "publicar",
+      titulo: "Site no ar",
+      resumo: "Grátis · 15 minutos",
+      instrucoes: [
+        {
+          texto: `Abra a Cloudflare, clique em "Google" e escolha ${conta}. Se ela pedir, confirme o e-mail que chegar.`,
+          link: { rotulo: "Abrir a Cloudflare", href: "https://dash.cloudflare.com/sign-up" },
+        },
+        {
+          texto:
+            'Clique no botão abaixo. A Cloudflare pede para ligar o GitHub: autorize a conta do passo 2. Deixe os nomes como vierem ("investcartas").',
+          link: { rotulo: "Publicar meu site", href: linkPublicar(contexto.repositorioModelo) },
+        },
+        { texto: "Na mesma tela aparecem três campos. Preencha cada um com o que está no Supabase:" },
+        { texto: `SUPABASE_URL: o mesmo endereço do passo 3 (${banco}).` },
+        {
+          texto:
+            'SUPABASE_SECRET_KEY: no Supabase, clique na engrenagem no canto de baixo à esquerda ("Project Settings") e depois em "API Keys". Em "Secret keys", clique no ícone de copiar ao lado da chave que começa com "sb_secret_".',
+        },
+        {
+          texto:
+            'POSTGRES_URL: no Supabase, clique em "Connect" no topo da tela, depois no quadro "Direct" e marque "Session pooler". Copie o endereço que aparece embaixo e troque [YOUR-PASSWORD] pela senha que você guardou no passo 3, sem os colchetes.',
+        },
+        {
+          texto:
+            'Clique em "Create and deploy" e espere uns cinco minutos. Quando terminar, copie o endereço que termina em .workers.dev e cole abaixo. A conferência prepara o banco do seu site.',
+        },
+      ],
+      campo: { rotulo: "Endereço do site", exemplo: "investcartas.investcartas.workers.dev" },
+    },
+    {
+      id: "convite",
+      titulo: "Liberar meu acesso",
+      resumo: "Grátis · 10 minutos",
+      semConferencia: true,
       instrucoes: [
         {
           texto:
-            "Entre no Registro.br com a conta da empresa (ou crie uma, com o CPF ou o CNPJ). Pesquise o endereço que você quer para o site, como investcartas.com.br.",
+            'Código: abra os colaboradores, clique em "Add people", cole o usuário abaixo, escolha na lista e clique em "Add to repository".',
+          link: { rotulo: "Abrir os colaboradores", href: `https://github.com/${github}/investcartas/settings/access` },
+          copiar: [contexto.seabraGithub],
+        },
+        {
+          texto:
+            'Site: abra o convite da Cloudflare e cole o e-mail abaixo em "Adicionar endereços de e-mail". Em "Pesquisar por nome da função", digite workers e ligue "Workers Admin". Clique em "Criar política" e depois em "Convidar membros".',
+          link: { rotulo: "Abrir o convite da Cloudflare", href: "https://dash.cloudflare.com/?to=/:account/members/invite" },
+          copiar: [contexto.seabraEmail],
+        },
+        {
+          texto:
+            'Banco: abra a equipe do Supabase, clique em "Invite members", cole o e-mail abaixo, escolha "Developer" e clique em "Invite".',
+          link: { rotulo: "Abrir a equipe do Supabase", href: "https://supabase.com/dashboard/org/_/team" },
+          copiar: [contexto.seabraEmail],
+        },
+      ],
+    },
+    {
+      id: "dominio",
+      titulo: "Endereço próprio",
+      resumo: "Opcional · R$ 40 por ano · 10 minutos",
+      opcional: true,
+      instrucoes: [
+        {
+          texto:
+            "Entre no Registro.br com a conta da empresa (ou crie uma, com o CPF ou o CNPJ). Pesquise o endereço que você quer, como investcartas.com.br.",
           link: { rotulo: "Abrir o Registro.br", href: "https://registro.br" },
         },
         {
@@ -149,80 +245,22 @@ export function montarPassos(contexto: Contexto): Passo[] {
       campo: { rotulo: "Domínio", exemplo: "investcartas.com.br" },
     },
     {
-      id: "github",
-      titulo: "GitHub",
-      resumo: "Grátis · 5 minutos",
-      instrucoes: [
-        {
-          texto: `Crie a conta com ${conta}. Escolha um nome de usuário curto, como "investcartas". O GitHub manda um código para o e-mail; digite o código para confirmar.`,
-          link: { rotulo: "Abrir o GitHub", href: "https://github.com/signup" },
-        },
-        {
-          texto:
-            "É no GitHub que fica o código do site. Essa conta também vai servir de entrada na Vercel e no Resend, sem criar senha nova.",
-        },
-        { texto: "Cole abaixo o nome de usuário que você escolheu." },
-      ],
-      campo: { rotulo: "Usuário do GitHub", exemplo: "investcartas" },
-    },
-    {
-      id: "publicar",
-      titulo: "Vercel e banco de dados",
-      resumo: "Grátis · 15 minutos",
-      instrucoes: [
-        {
-          texto:
-            'Crie a conta na Vercel: escolha o plano "Hobby", digite o nome e clique em "Continue with GitHub". Se pedir celular, confirme com o código do SMS.',
-          link: { rotulo: "Abrir a Vercel", href: "https://vercel.com/signup" },
-        },
-        {
-          texto:
-            'Com a conta criada, clique no botão abaixo. A Vercel copia o site para o seu GitHub: deixe o nome "investcartas" e clique em "Create".',
-          link: { rotulo: "Publicar meu site", href: linkPublicar(contexto.repositorioModelo) },
-        },
-        {
-          texto:
-            'Na mesma tela, a Vercel pede para criar o banco de dados Supabase. Clique em "Add", escolha o plano "Free", região "São Paulo", aceite os termos e clique em "Create". Depois, "Deploy".',
-        },
-        {
-          texto:
-            'Espere a tela de parabéns (uns três minutos). Clique em "Continue to Dashboard" e copie o endereço que aparece em "Domains", terminado em .vercel.app.',
-        },
-        { texto: "Cole o endereço abaixo. A conferência prepara o banco do seu site." },
-      ],
-      campo: { rotulo: "Endereço do site na Vercel", exemplo: "investcartas.vercel.app" },
-    },
-    {
-      id: "convite",
-      titulo: "Convidar a Seabra no GitHub",
-      resumo: "Grátis · 2 minutos",
-      semConferencia: true,
-      instrucoes: [
-        {
-          texto:
-            'Abra a página de colaboradores do seu site no GitHub e clique em "Add people".',
-          link: { rotulo: "Abrir os colaboradores", href: `https://github.com/${github}/investcartas/settings/access` },
-        },
-        {
-          texto:
-            'Cole o usuário abaixo, escolha a Seabra na lista e clique em "Add to repository". É por aqui que chegam as melhorias que você pedir nos chamados.',
-          copiar: [contexto.seabraGithub],
-        },
-      ],
-    },
-    {
       id: "apontar",
-      titulo: "Ligar o domínio ao site",
-      resumo: "Grátis · 10 minutos",
+      titulo: "Ligar o endereço ao site",
+      resumo: "Grátis · 15 minutos",
+      opcional: true,
       instrucoes: [
         {
-          texto: `Na Vercel, abra o projeto "investcartas", vá em "Settings" e depois em "Domains". Clique em "Add Domain", digite ${dominio} e confirme. Se perguntar sobre o www, aceite a sugestão.`,
-          link: { rotulo: "Abrir a Vercel", href: "https://vercel.com/dashboard" },
+          texto: `Na Cloudflare, abra "Adicionar um domínio", digite ${dominio} e continue. Escolha o plano "Free" e siga até aparecerem dois servidores de nomes, terminados em .ns.cloudflare.com.`,
+          link: { rotulo: "Abrir a Cloudflare", href: "https://dash.cloudflare.com/?to=/:account/add-site" },
         },
         {
-          texto: `Entre no Registro.br, clique em ${dominio} e depois em "Alterar servidores DNS". Apague o que estiver nos dois primeiros campos, cole os dois endereços abaixo, um em cada campo, e salve.`,
+          texto: `No Registro.br, clique em ${dominio} e depois em "Alterar servidores DNS". Apague o que estiver nos campos, cole os dois servidores da Cloudflare, um em cada campo, e salve.`,
           link: { rotulo: "Abrir o Registro.br", href: "https://registro.br/painel/" },
-          copiar: [...DNS_VERCEL],
+        },
+        {
+          texto: `Volte à Cloudflare e abra o site: "Workers e Pages" → "investcartas" → "Configurações" → "Domínios e rotas" → "Adicionar" → "Domínio personalizado". Digite ${dominio} e confirme.`,
+          link: { rotulo: "Abrir o site na Cloudflare", href: "https://dash.cloudflare.com/?to=/:account/workers/services/view/investcartas/production/settings" },
         },
         {
           texto:

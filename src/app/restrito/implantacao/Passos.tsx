@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useState, useSyncExternalStore, useTransition } from "react";
 import { ArrowUpRight, Check, Copy, Lock, Minus } from "lucide-react";
-import { adminPassoAction, conferirPassoAction, salvarAdsAction, type ResultadoAds, type ResultadoPasso } from "./acoes";
+import { adminPassoAction, conferirPassoAction, pularPassoAction, salvarAdsAction, type ResultadoAds, type ResultadoPasso } from "./acoes";
 import { Botao } from "@/components/ui/botao";
 import type { Papel } from "@/lib/chamados";
 import {
@@ -80,6 +80,7 @@ export function Passos({ fixo, progressoInicial, papel, ids, noNavegador, ads }:
     empresa: progresso.email.valor,
     dominio: progresso.dominio.valor,
     github: progresso.github.valor,
+    banco: progresso.banco.valor,
     site: progresso.publicar.valor,
   });
   const passos = ids.map((id) => todos.find((passo) => passo.id === id)!);
@@ -150,7 +151,12 @@ export function Passos({ fixo, progressoInicial, papel, ids, noNavegador, ads }:
             aberto={passoAberto(passo.id, progresso, ids)}
             papel={papel}
             noNavegador={noNavegador}
-            informado={{ email: progresso.email.valor, dominio: progresso.dominio.valor, github: progresso.github.valor }}
+            informado={{
+              email: progresso.email.valor,
+              dominio: progresso.dominio.valor,
+              github: progresso.github.valor,
+              banco: progresso.banco.valor,
+            }}
             aoConferir={(resultado) => registrar(passo.id, resultado)}
           />
         ) : (
@@ -206,7 +212,7 @@ function PainelPasso({
   aberto: boolean;
   papel: Papel;
   noNavegador: boolean;
-  informado: { email: string; dominio: string; github: string };
+  informado: { email: string; dominio: string; github: string; banco: string };
   aoConferir: (resultado: ResultadoPasso) => void;
 }) {
   const [resultado, enviar, enviando] = useActionState<ResultadoPasso, FormData>(conferirPassoAction, {});
@@ -281,6 +287,7 @@ function PainelPasso({
           <input type="hidden" name="email" value={informado.email} />
           <input type="hidden" name="dominio" value={informado.dominio} />
           <input type="hidden" name="github" value={informado.github} />
+          <input type="hidden" name="banco" value={informado.banco} />
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
             {passo.campo && (
               <label className="flex-1 text-xs uppercase tracking-[0.14em] text-texto-suave">
@@ -307,6 +314,15 @@ function PainelPasso({
               {resultado.erro}
             </p>
           )}
+        </form>
+      )}
+
+      {passo.opcional && !noNavegador && aberto && progresso.estado === "pendente" && (
+        <form action={pularPassoAction} className="mt-4">
+          <input type="hidden" name="passo" value={passo.id} />
+          <Botao type="submit" variante="secundario" tamanho="pequeno">
+            Pular
+          </Botao>
         </form>
       )}
 

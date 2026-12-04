@@ -2,7 +2,6 @@ import "server-only";
 
 import { CONTEUDO_PADRAO } from "@/content/site";
 import { configuracao } from "@/lib/configuracao";
-import { urlDoSite } from "@/lib/endereco";
 
 /**
  * Envio de email pelo Resend, por `fetch` — sem dependência nova.
@@ -32,11 +31,6 @@ export interface Email {
   responderPara?: string;
   /** Ficheiros anexos (ex.: a confirmação da compra em PDF). */
   anexos?: { nome: string; conteudo: Uint8Array }[];
-}
-
-/** Endereço público do site, para as ligações nos emails. Trocar na Vercel (`SITE_URL`) quando o domínio estiver ativo. */
-export function urlSite(): string {
-  return urlDoSite();
 }
 
 /**

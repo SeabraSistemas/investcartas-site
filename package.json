@@ -43,13 +43,13 @@
   "cloudflare": {
     "bindings": {
       "SUPABASE_URL": {
-        "description": "No Supabase: **Project Settings → Data API → Project URL**."
+        "description": "No Supabase: o endereço terminado em `.supabase.co`, logo abaixo do nome do projeto (botão **Copy**)."
       },
       "SUPABASE_SECRET_KEY": {
-        "description": "No Supabase: **Project Settings → API Keys → Secret keys**, clique no olho e copie (começa com `sb_secret_`)."
+        "description": "No Supabase: engrenagem **Project Settings → API Keys → Secret keys**, ícone de copiar (começa com `sb_secret_`)."
       },
       "POSTGRES_URL": {
-        "description": "No Supabase: botão **Connect** no topo → **Session pooler** → copie o endereço e troque `[YOUR-PASSWORD]` pela senha do banco."
+        "description": "No Supabase: **Connect** no topo → **Direct** → marque **Session pooler**, copie o endereço e troque `[YOUR-PASSWORD]` pela senha do banco."
       }
     }
   },

@@ -44,8 +44,8 @@ export async function POST(pedido: Request) {
     const corpo = (await pedido.json().catch(() => ({}))) as Record<string, unknown>;
     const informado: [IdPasso, string, string][] = [
       ["email", texto(corpo.email), ""],
-      ["dominio", texto(corpo.dominio), "Registrado"],
       ["github", texto(corpo.github), `github.com/${texto(corpo.github)}`],
+      ["banco", texto(corpo.banco), "Projeto no ar"],
       ["publicar", texto(corpo.site), "Site no ar e banco pronto"],
     ];
     for (const [passo, valor, detalhe] of informado) {

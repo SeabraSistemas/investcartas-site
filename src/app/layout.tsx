@@ -12,12 +12,10 @@ import "./globals.css";
 const fonteTitulo = Playfair_Display({ subsets: ["latin"], variable: "--fonte-titulo", display: "swap" });
 const fonteUi = Montserrat({ subsets: ["latin"], variable: "--fonte-ui", display: "swap" });
 
-const URL_SITE = urlDoSite();
-
 export async function generateMetadata(): Promise<Metadata> {
   const { empresa, hero } = await conteudoDoSite();
   return {
-    metadataBase: new URL(URL_SITE),
+    metadataBase: new URL(await urlDoSite()),
     title: {
       default: `${empresa.nome} | Cartas de crédito contempladas`,
       template: `%s | ${empresa.nome}`,

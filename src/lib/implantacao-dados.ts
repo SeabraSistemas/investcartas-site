@@ -4,7 +4,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { configuracao } from "@/lib/configuracao";
 import {
-  DNS_VERCEL,
+  SUFIXO_DNS_CLOUDFLARE,
   IDS_PASSO,
   PROGRESSO_VAZIO,
   normalizarSite,
@@ -157,6 +157,7 @@ export interface Informado {
   email: string;
   dominio: string;
   github: string;
+  banco: string;
 }
 
 /** Erro com texto pronto para mostrar ao cliente. */
@@ -226,6 +227,20 @@ async function conferirGitHub(bruto: string): Promise<Conferido> {
   return { valor: conta.login, detalhe: `github.com/${conta.login}` };
 }
 
+/** Endereço do projeto no Supabase: confere se o projeto existe e responde. */
+async function conferirBanco(bruto: string): Promise<Conferido> {
+  const url = normalizarSite(bruto);
+  if (!/^https:\/\/[a-z\d]{20}\.supabase\.co$/.test(url)) {
+    throw new NaoConferiu('Copie o "Project URL" inteiro, como https://abcdefghijklmnopqrst.supabase.co.');
+  }
+  // Sem chave, o Supabase responde 401: basta saber que o projeto existe.
+  const resposta = await pedir(`${url}/rest/v1/`);
+  if (resposta.status >= 500 || resposta.status === 404) {
+    throw new NaoConferiu("O projeto ainda não respondeu. Se acabou de criar, espere dois minutos e confira de novo.");
+  }
+  return { valor: url, detalhe: "Projeto no ar" };
+}
+
 /**
  * Pede ao site novo que prepare o banco e guarde o que já foi feito aqui.
  * Só confere se quem responde é mesmo este site (assinatura).
@@ -233,7 +248,7 @@ async function conferirGitHub(bruto: string): Promise<Conferido> {
 async function conferirPublicacao(bruto: string, informado: Informado): Promise<Conferido> {
   const site = normalizarSite(bruto);
   if (!/^https:\/\/[a-z\d.-]+\.[a-z]{2,}$/.test(site)) {
-    throw new NaoConferiu('Cole o endereço que termina em .vercel.app, como "investcartas.vercel.app".');
+    throw new NaoConferiu('Cole o endereço que termina em .workers.dev, como "investcartas.investcartas.workers.dev".');
   }
 
   const { seabraEmail, seabraGithub } = await contextoFixo();
@@ -247,25 +262,27 @@ async function conferirPublicacao(bruto: string, informado: Informado): Promise<
       signal: AbortSignal.timeout(60_000),
     });
   } catch {
-    throw new NaoConferiu("Não achei esse endereço. Confira se copiou inteiro e se a publicação na Vercel já terminou.");
+    throw new NaoConferiu("Não achei esse endereço. Confira se copiou inteiro e se a publicação na Cloudflare já terminou.");
   }
 
   const corpo = (await resposta.json().catch(() => ({}))) as { site?: string; erro?: string; detalhe?: string };
   if (corpo.site !== ASSINATURA_SITE) {
-    throw new NaoConferiu("Esse endereço não é o do seu site. Copie o que aparece em \"Domains\", no projeto investcartas da Vercel.");
+    throw new NaoConferiu("Esse endereço não é o do seu site. Copie o que termina em .workers.dev, na tela do investcartas na Cloudflare.");
   }
   if (corpo.erro === "sem-banco") {
     throw new NaoConferiu(
-      'O site está no ar, mas sem banco de dados. Na Vercel, abra o projeto, clique em "Storage", crie o Supabase (plano Free, São Paulo), clique em "Connect" e depois em "Redeploy" na aba "Deployments". Então confira de novo.',
+      'O site está no ar, mas sem os dados do banco. Na Cloudflare, abra "investcartas" → "Configurações" → "Variáveis e segredos" e confira SUPABASE_URL, SUPABASE_SECRET_KEY e POSTGRES_URL. Depois confira de novo.',
     );
   }
   if (!resposta.ok) {
-    throw new NaoConferiu(`O site respondeu, mas não consegui preparar o banco${corpo.detalhe ? `: ${corpo.detalhe}` : ""}. Avise a Seabra.`);
+    throw new NaoConferiu(
+      `O site respondeu, mas não consegui preparar o banco${corpo.detalhe ? `: ${corpo.detalhe}` : ""}. Confira se trocou [YOUR-PASSWORD] pela senha no POSTGRES_URL.`,
+    );
   }
   return { valor: site, detalhe: "Site no ar e banco pronto" };
 }
 
-/** Servidores DNS do domínio, por DNS sobre HTTPS (funciona na Vercel e na Cloudflare). */
+/** Servidores DNS do domínio, por DNS sobre HTTPS (funciona em qualquer hospedagem). */
 async function servidoresDns(dominio: string): Promise<string[]> {
   const resposta = await pedir(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(dominio)}&type=NS`, {
     headers: { accept: "application/dns-json" },
@@ -277,7 +294,7 @@ async function servidoresDns(dominio: string): Promise<string[]> {
 }
 
 async function conferirApontamento(dominio: string): Promise<Conferido> {
-  if (!dominio) throw new NaoConferiu("Falta o domínio do passo 2.");
+  if (!dominio) throw new NaoConferiu("Falta o domínio do passo anterior.");
 
   let servidores: string[];
   try {
@@ -287,7 +304,7 @@ async function conferirApontamento(dominio: string): Promise<Conferido> {
     throw new NaoConferiu("O domínio ainda não responde. A troca pode levar até duas horas; confira de novo mais tarde.");
   }
 
-  if (!servidores.some((servidor) => (DNS_VERCEL as readonly string[]).includes(servidor))) {
+  if (!servidores.some((servidor) => servidor.endsWith(SUFIXO_DNS_CLOUDFLARE))) {
     throw new NaoConferiu(
       `O domínio ainda aponta para ${servidores.slice(0, 2).join(" e ")}. Se você já salvou a troca no Registro.br, espere até duas horas e confira de novo.`,
     );
@@ -302,7 +319,7 @@ async function conferirApontamento(dominio: string): Promise<Conferido> {
   }
   if (corpo.site !== ASSINATURA_SITE) {
     throw new NaoConferiu(
-      `Os servidores do Registro.br já estão certos. Falta o site abrir em ${dominio}: confira se o domínio foi adicionado em "Settings" → "Domains" na Vercel. O certificado de segurança leva alguns minutos; confira de novo em seguida.`,
+      `Os servidores do Registro.br já estão certos. Falta o site abrir em ${dominio}: confira se o domínio foi adicionado em "Domínios e rotas", no investcartas da Cloudflare. O certificado de segurança leva alguns minutos; confira de novo em seguida.`,
     );
   }
   return { valor: dominio, detalhe: "Site abrindo no domínio" };
@@ -345,6 +362,8 @@ export async function conferir(passo: IdPasso, valor: string, informado: Informa
       return conferirDominio(valor);
     case "github":
       return conferirGitHub(valor);
+    case "banco":
+      return conferirBanco(valor);
     case "publicar":
       return conferirPublicacao(valor, informado);
     case "convite":

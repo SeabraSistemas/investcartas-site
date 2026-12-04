@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { avisarPasso } from "../avisos";
 import { gravarConfiguracao } from "@/lib/configuracao";
 import { emSegundoPlano } from "@/lib/email";
-import { IDS_PASSO, PASSOS_PROVISORIO, ehPasso, passoAberto } from "@/lib/implantacao";
+import { IDS_PASSO, PASSOS_PROVISORIO, ehPasso, montarPassos, passoAberto } from "@/lib/implantacao";
 import {
   NaoConferiu,
   concluirPasso,
@@ -28,8 +28,9 @@ export interface ResultadoPasso {
 const CAMINHO = "/restrito/implantacao";
 
 const TITULOS: Record<string, string> = {
-  convite: "Convite no GitHub",
-  apontar: "Domínio ligado",
+  convite: "Acesso liberado",
+  dominio: "Endereço próprio",
+  apontar: "Endereço ligado ao site",
   resend: "Avisos por e-mail",
   analytics: "Google Analytics",
   ads: "Google Ads",
@@ -51,6 +52,7 @@ export async function conferirPassoAction(_anterior: ResultadoPasso, dados: Form
         email: String(dados.get("email") ?? ""),
         dominio: String(dados.get("dominio") ?? ""),
         github: String(dados.get("github") ?? ""),
+        banco: String(dados.get("banco") ?? ""),
       };
       const resultado = await conferir(passo, valor, informado);
       return { conferido: Date.now(), valor: resultado.valor, detalhe: resultado.detalhe };
@@ -63,6 +65,7 @@ export async function conferirPassoAction(_anterior: ResultadoPasso, dados: Form
       email: progresso.email.valor,
       dominio: progresso.dominio.valor,
       github: progresso.github.valor,
+      banco: progresso.banco.valor,
     };
     const resultado = await conferir(passo, valor, informado);
 
@@ -85,6 +88,32 @@ export async function conferirPassoAction(_anterior: ResultadoPasso, dados: Form
     console.error("[implantacao] conferência falhou:", erro);
     return { erro: "Algo deu errado na conferência. Tente de novo em um minuto." };
   }
+}
+
+/** O cliente pula um passo opcional (endereço próprio). */
+export async function pularPassoAction(dados: FormData): Promise<void> {
+  const sessao = await exigirSessao();
+  const passo = String(dados.get("passo") ?? "");
+  if (!ehPasso(passo) || !implantacaoGravavel()) return;
+
+  const opcional = montarPassos({
+    seabraEmail: "",
+    seabraGithub: "",
+    repositorioModelo: "",
+    empresa: "",
+    github: "",
+    banco: "",
+    site: "",
+    dominio: "",
+  }).find((item) => item.id === passo)?.opcional;
+  if (!opcional) return;
+
+  const progresso = await lerProgresso();
+  if (!passoAberto(passo, progresso, IDS_PASSO)) return;
+  await mudarPasso(passo, { estado: "dispensado" }, sessao.nome);
+  // Sem endereço próprio, não há o que ligar.
+  if (passo === "dominio") await mudarPasso("apontar", { estado: "dispensado" }, sessao.nome);
+  revalidatePath(CAMINHO);
 }
 
 async function exigirAdmin() {

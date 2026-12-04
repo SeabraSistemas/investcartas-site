@@ -1,13 +1,19 @@
+import { headers } from "next/headers";
+
 /**
- * Endereço público do site, para sitemap, metadados e links dos e-mails.
+ * Endereço público do site, para sitemap e metadados.
  *
- * `SITE_URL` quando definido; senão o domínio principal que a própria Vercel
- * informa (passa a ser o domínio do cliente assim que ele o liga ao projeto).
+ * `SITE_URL` quando definido; senão o endereço pelo qual o site foi aberto.
+ * Assim vale sem configuração nenhuma: primeiro o .workers.dev da Cloudflare,
+ * depois o domínio do cliente, assim que ele o liga ao site.
  */
-export function urlDoSite(): string {
-  const bruto =
-    process.env.SITE_URL ??
-    (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : undefined) ??
-    "http://localhost:3210";
-  return bruto.replace(/\/$/, "");
+export async function urlDoSite(): Promise<string> {
+  if (process.env.SITE_URL) return process.env.SITE_URL.replace(/\/$/, "");
+
+  const cabecalhos = await headers();
+  const host = cabecalhos.get("x-forwarded-host") ?? cabecalhos.get("host");
+  if (!host) return "http://localhost:3210";
+  const local = host.startsWith("localhost") || host.startsWith("127.");
+  const protocolo = cabecalhos.get("x-forwarded-proto") ?? (local ? "http" : "https");
+  return `${protocolo}://${host}`;
 }
