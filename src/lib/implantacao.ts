@@ -179,10 +179,13 @@ export function montarPassos(contexto: Contexto): Passo[] {
         },
         {
           texto:
-            'Clique no botão abaixo. A Cloudflare pede para ligar o GitHub: autorize a conta do passo 2. Deixe os nomes como vierem ("investcartas").',
+            'Clique no botão abaixo. Se a Cloudflare perguntar a conta, escolha a sua. Em "Git account", clique em "New GitHub connection" e autorize a conta do passo 2.',
           link: { rotulo: "Publicar meu site", href: linkPublicar(contexto.repositorioModelo) },
         },
-        { texto: "Na mesma tela aparecem três campos. Preencha cada um com o que está no Supabase:" },
+        {
+          texto: 'Deixe marcada a caixa "Create private Git repository" e o "Project name" como veio ("investcartas").',
+        },
+        { texto: "Mais abaixo aparecem três campos. Preencha cada um com o que está no Supabase:" },
         { texto: `SUPABASE_URL: o mesmo endereço do passo 3 (${banco}).` },
         {
           texto:
@@ -194,7 +197,7 @@ export function montarPassos(contexto: Contexto): Passo[] {
         },
         {
           texto:
-            'Clique em "Create and deploy" e espere uns cinco minutos. Quando terminar, copie o endereço que termina em .workers.dev e cole abaixo. A conferência prepara o banco do seu site.',
+            'Não mexa nos campos de baixo ("Build command" e os outros). Clique em "Deploy" e espere uns cinco minutos. Quando terminar, copie o endereço que termina em .workers.dev e cole abaixo. A conferência prepara o banco do seu site.',
         },
       ],
       campo: { rotulo: "Endereço do site", exemplo: "investcartas.investcartas.workers.dev" },
@@ -228,18 +231,22 @@ export function montarPassos(contexto: Contexto): Passo[] {
     {
       id: "dominio",
       titulo: "Endereço próprio",
-      resumo: "Opcional · R$ 40 por ano · 10 minutos",
-      opcional: true,
+      resumo: "R$ 40 por ano · 10 minutos",
       instrucoes: [
         {
           texto:
-            "Entre no Registro.br com a conta da empresa (ou crie uma, com o CPF ou o CNPJ). Pesquise o endereço que você quer, como investcartas.com.br.",
+            "É o nome do site que as pessoas digitam, como investcartas.com.br. Ele é comprado no Registro.br, fica no nome da empresa e é renovado uma vez por ano. Se a empresa já tem um, pule para o último item.",
+        },
+        {
+          texto:
+            'Abra o Registro.br, digite o nome que você quer em "PESQUISAR DOMÍNIO" e aperte Enter. Se aparecer "Domínio disponível para registro", ele está livre. Se não, clique em "PESQUISAR NOVAMENTE" e tente outro nome.',
           link: { rotulo: "Abrir o Registro.br", href: "https://registro.br" },
         },
         {
           texto:
-            "Registre e pague direto ao Registro.br, por Pix, boleto ou cartão. Se a empresa já tem um domínio, não precisa comprar outro.",
+            'Deixe marcado "R$ 40,00 por 1 ano" e clique em "REGISTRAR". Entre com a conta da empresa ou crie uma com o CNPJ (ou o CPF), usando o e-mail do passo 1.',
         },
+        { texto: "Confirme o registro e pague por Pix, boleto ou cartão. O pagamento vai direto ao Registro.br." },
         { texto: "Digite o domínio abaixo, sem www, e confira. Se acabou de pagar, a confirmação pode levar alguns minutos." },
       ],
       campo: { rotulo: "Domínio", exemplo: "investcartas.com.br" },
@@ -248,7 +255,6 @@ export function montarPassos(contexto: Contexto): Passo[] {
       id: "apontar",
       titulo: "Ligar o endereço ao site",
       resumo: "Grátis · 15 minutos",
-      opcional: true,
       instrucoes: [
         {
           texto: `Na Cloudflare, abra "Adicionar um domínio", digite ${dominio} e continue. Escolha o plano "Free" e siga até aparecerem dois servidores de nomes, terminados em .ns.cloudflare.com.`,
@@ -297,7 +303,7 @@ export function montarPassos(contexto: Contexto): Passo[] {
           link: { rotulo: "Abrir o Analytics", href: "https://analytics.google.com" },
         },
         {
-          texto: `Na escolha da plataforma, clique em "Web", digite ${dominio} e dê o nome "Site". Vai aparecer o "ID da métrica", que começa com G-.`,
+          texto: `Na escolha da plataforma, clique em "Web", digite ${contexto.dominio || contexto.site.replace(/^https?:\/\//, "") || "o endereço do site"} e dê o nome "Site". Vai aparecer o "ID da métrica", que começa com G-.`,
         },
         {
           texto:
